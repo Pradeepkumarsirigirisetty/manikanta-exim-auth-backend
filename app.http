@@ -1,0 +1,155 @@
+@baseUrl = http://localhost:5001
+@userEmail = ravi.kumar@manikantaexim.com
+@userPassword = Password@123
+@adminEmail = admin@manikantaexim.com
+@adminPassword = Admin@12345
+
+### 1. Health Check
+GET {{baseUrl}}/health
+
+### 2. User Signup (Valid -> 201 Created)
+# @name signupUser
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "name": "Ravi Kumar",
+  "email": "{{userEmail}}",
+  "password": "{{userPassword}}"
+}
+
+### 3. Duplicate Signup (409 Conflict)
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "name": "Ravi Kumar",
+  "email": "{{userEmail}}",
+  "password": "{{userPassword}}"
+}
+
+### 4. Signup Validation Error (400 Bad Request)
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "name": "A",
+  "email": "not-an-email",
+  "password": "123"
+}
+
+### 5. Signup Privilege Escalation Attempt (403 Forbidden)
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "name": "Sneaky User",
+  "email": "sneaky@manikantaexim.com",
+  "password": "Password@123",
+  "role": "admin"
+}
+
+### 6. User Login (200 OK - returns JWT)
+# @name loginUser
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "{{userPassword}}"
+}
+
+### 7. Login with Invalid Password (401 Unauthorized)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "WrongPassword!"
+}
+
+### Capture user token and ID from login response
+@userToken = {{loginUser.response.body.token}}
+@userId = {{loginUser.response.body.user.id}}
+
+### 8. Protected Dashboard without Token (401 Unauthorized)
+GET {{baseUrl}}/dashboard
+
+### 9. Protected Dashboard with Valid JWT (200 OK)
+GET {{baseUrl}}/dashboard
+Authorization: Bearer {{userToken}}
+
+### 10. Retrieve Own Profile (200 OK)
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{userToken}}
+
+### 11. Update Own Profile (200 OK)
+PATCH {{baseUrl}}/users/me
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Ravi Kumar Sharma"
+}
+
+### 12. Attempt Role Change on Own Profile (403 Forbidden)
+PATCH {{baseUrl}}/users/me
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### 13. Non-Admin Accessing Admin Endpoint (403 Forbidden)
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{userToken}}
+
+### 14. Admin Login (run `npm run seed:admin` first)
+# @name loginAdmin
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Capture admin token from admin login response
+@adminToken = {{loginAdmin.response.body.token}}
+
+### 15. Admin Search, Filter, and Sort Users (200 OK)
+GET {{baseUrl}}/admin/users?search=ravi&role=user&sortBy=name&order=asc&page=1&limit=10
+Authorization: Bearer {{adminToken}}
+
+### 16. Admin Retrieve Single User by ID (200 OK)
+GET {{baseUrl}}/admin/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### 17. Admin Retrieve User with Invalid ObjectId (400 Bad Request)
+GET {{baseUrl}}/admin/users/invalid-id-123
+Authorization: Bearer {{adminToken}}
+
+### 18. Admin Retrieve Non-Existent User (404 Not Found)
+GET {{baseUrl}}/admin/users/676f10000000000000000099
+Authorization: Bearer {{adminToken}}
+
+### 19. Admin Retrieve SQLite Activity Audit Logs (200 OK)
+GET {{baseUrl}}/admin/audit?limit=50
+Authorization: Bearer {{adminToken}}
+
+### 20. Admin Filter SQLite Activity Audit Logs (200 OK)
+GET {{baseUrl}}/admin/audit?category=AUTH&limit=20
+Authorization: Bearer {{adminToken}}
+
+### 21. Admin Export SQLite Activity Logs as CSV via Streams (200 OK)
+GET {{baseUrl}}/admin/audit/export
+Authorization: Bearer {{adminToken}}
+
+### 22. Delete Own Account (204 No Content)
+DELETE {{baseUrl}}/users/me
+Authorization: Bearer {{userToken}}
+
+### 23. Verify Deleted User Cannot Access Profile (401 Unauthorized)
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{userToken}}
