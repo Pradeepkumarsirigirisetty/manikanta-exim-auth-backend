@@ -18,6 +18,11 @@ const DEFAULT_ACTIVITY_TYPES = [
     description: 'User logged in and received JWT token'
   },
   {
+    code: 'USER_LOGOUT',
+    category: 'AUTH',
+    description: 'User signed out of portal session'
+  },
+  {
     code: 'DASHBOARD_ACCESS',
     category: 'AUTH',
     description: 'Authenticated user accessed protected dashboard'
@@ -46,6 +51,16 @@ const DEFAULT_ACTIVITY_TYPES = [
     code: 'ADMIN_USER_DETAIL',
     category: 'ADMIN',
     description: 'Administrator viewed a specific user record'
+  },
+  {
+    code: 'ADMIN_USER_UPDATE',
+    category: 'ADMIN',
+    description: 'Administrator updated user details or role'
+  },
+  {
+    code: 'ADMIN_USER_DELETE',
+    category: 'ADMIN',
+    description: 'Administrator deleted a user account'
   },
   {
     code: 'ADMIN_AUDIT_VIEW',

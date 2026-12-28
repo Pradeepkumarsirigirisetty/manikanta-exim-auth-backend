@@ -1,11 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const User = require('../models/userModel');
-const {
-  recordActivity,
-  getActivityLogs,
-  getUserActivitySummary
-} = require('../models/activityModel');
+const { recordActivity } = require('../models/activityModel');
 const { authenticateJWT } = require('../middleware/authMiddleware');
 const { validateProfileUpdate } = require('../middleware/validateMiddleware');
 const { AppError, asyncHandler } = require('../middleware/errorMiddleware');
@@ -17,7 +13,8 @@ const BCRYPT_SALT_ROUNDS = 10;
 
 /**
  * GET /dashboard
- * Protected user dashboard displaying authenticated user details and SQLite activity summary.
+ * Protected user dashboard displaying authenticated user details and planned Version 2 modules.
+ * User activity logs remain restricted to the Admin Console.
  */
 router.get(
   '/dashboard',
@@ -30,17 +27,14 @@ router.get(
 
     await recordActivity(req.user.id, 'DASHBOARD_ACCESS');
 
-    const [activitySummary, recentActivities] = await Promise.all([
-      getUserActivitySummary(req.user.id),
-      getActivityLogs({ userId: req.user.id, limit: 5 })
-    ]);
-
     res.status(200).json({
       success: true,
       message: 'Welcome to Manikanta International Exim Dashboard.',
       user: user.toSafeObject(),
-      activitySummary,
-      recentActivities
+      upcomingFeatures: {
+        version: '2.0',
+        modules: ['Orders Management', 'Order Tracking']
+      }
     });
   })
 );

@@ -126,30 +126,44 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/admin/users/{{userId}}
 Authorization: Bearer {{adminToken}}
 
-### 17. Admin Retrieve User with Invalid ObjectId (400 Bad Request)
+### 17. Admin Update User Details or Role (200 OK)
+PATCH {{baseUrl}}/admin/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Ravi Kumar (Admin Verified)",
+  "role": "user"
+}
+
+### 18. Admin Retrieve User with Invalid ObjectId (400 Bad Request)
 GET {{baseUrl}}/admin/users/invalid-id-123
 Authorization: Bearer {{adminToken}}
 
-### 18. Admin Retrieve Non-Existent User (404 Not Found)
+### 19. Admin Retrieve Non-Existent User (404 Not Found)
 GET {{baseUrl}}/admin/users/676f10000000000000000099
 Authorization: Bearer {{adminToken}}
 
-### 19. Admin Retrieve SQLite Activity Audit Logs (200 OK)
+### 20. Admin Retrieve SQLite Activity Audit Logs (200 OK)
 GET {{baseUrl}}/admin/audit?limit=50
 Authorization: Bearer {{adminToken}}
 
-### 20. Admin Filter SQLite Activity Audit Logs (200 OK)
+### 21. Admin Filter SQLite Activity Audit Logs (200 OK)
 GET {{baseUrl}}/admin/audit?category=AUTH&limit=20
 Authorization: Bearer {{adminToken}}
 
-### 21. Admin Export SQLite Activity Logs as CSV via Streams (200 OK)
+### 22. Admin Export SQLite Activity Logs as CSV via Streams (200 OK)
 GET {{baseUrl}}/admin/audit/export
 Authorization: Bearer {{adminToken}}
 
-### 22. Delete Own Account (204 No Content)
+### 23. User Logout (200 OK - records USER_LOGOUT in SQLite)
+POST {{baseUrl}}/logout
+Authorization: Bearer {{userToken}}
+
+### 24. Delete Own Account (204 No Content)
 DELETE {{baseUrl}}/users/me
 Authorization: Bearer {{userToken}}
 
-### 23. Verify Deleted User Cannot Access Profile (401 Unauthorized)
+### 25. Verify Deleted User Cannot Access Profile (401 Unauthorized)
 GET {{baseUrl}}/users/me
 Authorization: Bearer {{userToken}}

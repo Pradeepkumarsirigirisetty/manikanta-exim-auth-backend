@@ -248,11 +248,12 @@
               "pm.test('Status code is 200 OK', function () {",
               "  pm.response.to.have.status(200);",
               "});",
-              "pm.test('Dashboard exposes user profile without passwordHash', function () {",
+              "pm.test('Dashboard exposes user profile without passwordHash or activity logs', function () {",
               "  const json = pm.response.json();",
               "  pm.expect(json.user.email).to.eql(pm.collectionVariables.get('userEmail'));",
               "  pm.expect(json.user).to.not.have.property('passwordHash');",
-              "  pm.expect(json.recentActivities).to.be.an('array');",
+              "  pm.expect(json).to.not.have.property('recentActivities');",
+              "  pm.expect(json).to.not.have.property('activitySummary');",
               "});"
             ]
           }
@@ -495,7 +496,60 @@
       ]
     },
     {
-      "name": "19. Profile - Delete Own Account (204)",
+      "name": "19. Admin - Update User Details (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Ravi Kumar (Verified)\",\n  \"role\": \"user\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/users/{{userId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('User updated by admin', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.user.name).to.eql('Ravi Kumar (Verified)');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. User - Logout Event (200)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Profile - Delete Own Account (204)",
       "request": {
         "method": "DELETE",
         "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],

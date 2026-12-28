@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const bcrypt = require('bcrypt');
 const User = require('../models/userModel');
 const { recordActivity, getActivityLogs } = require('../models/activityModel');
 const { getUserRoleSummaryNative } = require('../config/mongodb');
@@ -10,11 +11,13 @@ const { authorizeRoles } = require('../middleware/roleMiddleware');
 const {
   validateObjectIdParam,
   validateAdminUsersQuery,
+  validateAdminUserUpdate,
   validateAuditQuery
 } = require('../middleware/validateMiddleware');
 const { AppError, asyncHandler } = require('../middleware/errorMiddleware');
 
 const router = express.Router();
+const BCRYPT_SALT_ROUNDS = 10;
 
 // Protect all administrator endpoints with JWT authentication + admin role authorization
 router.use(authenticateJWT, authorizeRoles('admin'));
@@ -108,6 +111,91 @@ router.get(
       user: user.toSafeObject(),
       recentActivities
     });
+  })
+);
+
+/**
+ * PATCH /admin/users/:id
+ * Allows an administrator to update any user's name, email, role, or password.
+ */
+router.patch(
+  '/users/:id',
+  validateObjectIdParam('id'),
+  validateAdminUserUpdate,
+  asyncHandler(async (req, res) => {
+    const targetUser = await User.findById(req.params.id).select('+passwordHash');
+    if (!targetUser) {
+      throw new AppError(404, 'User not found.');
+    }
+
+    if (
+      req.params.id === req.user.id &&
+      req.body.role !== undefined &&
+      String(req.body.role).toLowerCase() !== 'admin'
+    ) {
+      throw new AppError(400, 'Administrators cannot remove their own admin role.');
+    }
+
+    if (req.body.name !== undefined) {
+      targetUser.name = req.body.name.trim();
+    }
+
+    if (req.body.email !== undefined) {
+      const normalizedEmail = req.body.email.trim().toLowerCase();
+      if (normalizedEmail !== targetUser.email) {
+        const duplicateUser = await User.findOne({
+          email: normalizedEmail,
+          _id: { $ne: targetUser._id }
+        });
+        if (duplicateUser) {
+          throw new AppError(409, 'This email is already associated with another account.');
+        }
+        targetUser.email = normalizedEmail;
+      }
+    }
+
+    if (req.body.role !== undefined) {
+      targetUser.role = String(req.body.role).toLowerCase();
+    }
+
+    if (req.body.password !== undefined) {
+      targetUser.passwordHash = await bcrypt.hash(req.body.password, BCRYPT_SALT_ROUNDS);
+    }
+
+    await targetUser.save();
+    await recordActivity(req.user.id, 'ADMIN_USER_UPDATE');
+
+    res.status(200).json({
+      success: true,
+      message: 'User updated successfully by administrator.',
+      user: targetUser.toSafeObject()
+    });
+  })
+);
+
+/**
+ * DELETE /admin/users/:id
+ * Allows an administrator to delete a user account (excluding their own active admin account).
+ */
+router.delete(
+  '/users/:id',
+  validateObjectIdParam('id'),
+  asyncHandler(async (req, res) => {
+    if (req.params.id === req.user.id) {
+      throw new AppError(
+        400,
+        'Use DELETE /users/me to delete your own administrator account.'
+      );
+    }
+
+    const deletedUser = await User.findByIdAndDelete(req.params.id);
+    if (!deletedUser) {
+      throw new AppError(404, 'User not found.');
+    }
+
+    await recordActivity(req.user.id, 'ADMIN_USER_DELETE');
+
+    res.status(204).send();
   })
 );
 

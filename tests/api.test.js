@@ -524,7 +524,7 @@ describe('Manikanta International Exim Auth Backend Suite', () => {
       userToken = okBody.token;
     });
 
-    it('GET /dashboard blocks missing/invalid JWT (401) and returns user + SQLite activity (200)', async () => {
+    it('GET /dashboard blocks missing/invalid JWT (401) and returns user details without activity logs (200)', async () => {
       const unauthRes = await fetch(`${baseUrl}/dashboard`);
       assert.equal(unauthRes.status, 401);
 
@@ -540,8 +540,9 @@ describe('Manikanta International Exim Auth Backend Suite', () => {
       const body = await okRes.json();
       assert.equal(body.user.id, userId);
       assert.equal(body.user.passwordHash, undefined);
-      assert.ok(Array.isArray(body.recentActivities));
-      assert.ok(body.recentActivities.length >= 1);
+      assert.equal(body.activitySummary, undefined);
+      assert.equal(body.recentActivities, undefined);
+      assert.equal(body.upcomingFeatures.version, '2.0');
     });
 
     it('GET & PATCH /users/me support profile read, update, duplicate email conflict, and forbid role change', async () => {
@@ -694,6 +695,58 @@ describe('Manikanta International Exim Auth Backend Suite', () => {
       assert.ok(csvText.startsWith(CSV_HEADER));
       assert.ok(csvText.includes('USER_REGISTER'));
       assert.ok(csvText.includes('ADMIN_AUDIT_EXPORT'));
+
+      // Admin controls: PATCH /admin/users/:id and DELETE /admin/users/:id
+      const forbiddenPatch = await fetch(`${baseUrl}/admin/users/${secondUserId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${userToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ name: 'Blocked Edit' })
+      });
+      assert.equal(forbiddenPatch.status, 403);
+
+      const dupAdminEmailRes = await fetch(`${baseUrl}/admin/users/${secondUserId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: 'ravi.kumar@manikantaexim.com' })
+      });
+      assert.equal(dupAdminEmailRes.status, 409);
+
+      const adminPatchRes = await fetch(`${baseUrl}/admin/users/${secondUserId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ name: 'Anitha Admin Updated', role: 'admin' })
+      });
+      assert.equal(adminPatchRes.status, 200);
+      const adminPatchBody = await adminPatchRes.json();
+      assert.equal(adminPatchBody.user.name, 'Anitha Admin Updated');
+      assert.equal(adminPatchBody.user.role, 'admin');
+
+      const adminDeleteRes = await fetch(`${baseUrl}/admin/users/${secondUserId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      assert.equal(adminDeleteRes.status, 204);
+
+      const deletedLookupRes = await fetch(`${baseUrl}/admin/users/${secondUserId}`, {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      assert.equal(deletedLookupRes.status, 404);
+
+      // POST /logout records USER_LOGOUT
+      const logoutRes = await fetch(`${baseUrl}/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      assert.equal(logoutRes.status, 200);
     });
 
     it('DELETE /users/me deletes account (204), invalidates future token use (401), and handles 404/500', async () => {

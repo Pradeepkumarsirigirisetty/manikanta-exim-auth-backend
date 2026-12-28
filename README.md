@@ -152,12 +152,15 @@ ADMIN_NAME="Srikanth Admin" ADMIN_EMAIL="admin@manikantaexim.com" ADMIN_PASSWORD
 | `GET` | `/health` | Public | Any | `200` | Service & DB connectivity status |
 | `POST` | `/signup` | Public | Any | `201, 400, 403, 409, 500` | Register a new `user` account |
 | `POST` | `/login` | Public | Any | `200, 400, 401, 500` | Authenticate and generate JWT |
-| `GET` | `/dashboard` | JWT | `user`, `admin` | `200, 401, 404, 500` | Access protected dashboard + recent SQLite activity |
+| `POST` | `/logout` | JWT | `user`, `admin` | `200, 401, 500` | Record user logout audit event |
+| `GET` | `/dashboard` | JWT | `user`, `admin` | `200, 401, 404, 500` | Access protected user dashboard & upcoming v2 modules |
 | `GET` | `/users/me` | JWT | `user`, `admin` | `200, 401, 404, 500` | Retrieve authenticated user's profile |
 | `PATCH` | `/users/me` | JWT | `user`, `admin` | `200, 400, 401, 403, 404, 409, 500` | Update own `name`, `email`, or `password` |
 | `DELETE` | `/users/me` | JWT | `user`, `admin` | `204, 401, 404, 500` | Delete own account |
 | `GET` | `/admin/users` | JWT | `admin` | `200, 400, 401, 403, 500` | Search, filter, sort, and paginate users |
 | `GET` | `/admin/users/:id` | JWT | `admin` | `200, 400, 401, 403, 404, 500` | Retrieve specific user + SQLite activity |
+| `PATCH` | `/admin/users/:id` | JWT | `admin` | `200, 400, 401, 403, 404, 409, 500` | Update any user's details, role, or password |
+| `DELETE` | `/admin/users/:id` | JWT | `admin` | `204, 400, 401, 403, 404, 500` | Delete a user account (excluding self) |
 | `GET` | `/admin/audit` | JWT | `admin` | `200, 400, 401, 403, 500` | Retrieve joined SQLite activity logs |
 | `GET` | `/admin/audit/export` | JWT | `admin` | `200, 400, 401, 403, 500` | Stream activity records as CSV |
 
@@ -241,19 +244,10 @@ ADMIN_NAME="Srikanth Admin" ADMIN_EMAIL="admin@manikantaexim.com" ADMIN_PASSWORD
     "createdAt": "2026-12-27T10:00:00.000Z",
     "updatedAt": "2026-12-27T10:00:00.000Z"
   },
-  "activitySummary": [
-    { "category": "AUTH", "count": 3 }
-  ],
-  "recentActivities": [
-    {
-      "id": 3,
-      "user_id": "676f1a2b3c4d5e6f7a8b9c01",
-      "action": "DASHBOARD_ACCESS",
-      "category": "AUTH",
-      "description": "Authenticated user accessed protected dashboard",
-      "timestamp": "2026-12-27T10:02:00.000Z"
-    }
-  ]
+  "upcomingFeatures": {
+    "version": "2.0",
+    "modules": ["Orders Management", "Order Tracking"]
+  }
 }
 ```
 
@@ -272,8 +266,10 @@ ADMIN_NAME="Srikanth Admin" ADMIN_EMAIL="admin@manikantaexim.com" ADMIN_PASSWORD
 
 **Example:** `GET /admin/users?search=ravi&role=user&sortBy=name&order=asc`
 
-#### 6. `GET /admin/users/:id` (Admin Only)
-Returns the requested user profile from MongoDB (`400` if invalid ObjectId, `404` if not found) plus their SQLite activity records.
+#### 6. `GET /admin/users/:id`, `PATCH /admin/users/:id`, `DELETE /admin/users/:id` (Admin Only)
+- `GET /admin/users/:id`: Returns the requested user profile from MongoDB (`400` if invalid ObjectId, `404` if not found) plus their SQLite activity records.
+- `PATCH /admin/users/:id`: Allows an administrator to update any user's `name`, `email`, `role` (`user`/`admin`), or `password` (prevents removing own admin role).
+- `DELETE /admin/users/:id`: Allows an administrator to delete another user account (`204 No Content`).
 
 #### 7. `GET /admin/audit` (Admin Only)
 Optional query filters: `?userId=...&action=USER_LOGIN&category=AUTH&limit=50`.  

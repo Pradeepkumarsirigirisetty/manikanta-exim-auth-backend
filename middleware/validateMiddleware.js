@@ -226,10 +226,79 @@ function validateAuditQuery(req, res, next) {
   return next();
 }
 
+/**
+ * Validates PATCH /admin/users/:id payload (admin updating another user's name, email, role, or password).
+ */
+function validateAdminUserUpdate(req, res, next) {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return next(new AppError(400, 'Request body must be a JSON object.'));
+  }
+
+  const allowedFields = ['name', 'email', 'role', 'password'];
+  const providedKeys = Object.keys(body);
+  const unknownKeys = providedKeys.filter((key) => !allowedFields.includes(key));
+
+  if (unknownKeys.length > 0) {
+    return next(
+      new AppError(400, `Unsupported update field(s): ${unknownKeys.join(', ')}.`)
+    );
+  }
+
+  const hasUpdatableField = allowedFields.some((field) => body[field] !== undefined);
+  if (!hasUpdatableField) {
+    return next(
+      new AppError(
+        400,
+        'Provide at least one field to update: name, email, role, or password.'
+      )
+    );
+  }
+
+  const errors = [];
+
+  if (body.name !== undefined) {
+    if (!isNonEmptyString(body.name)) {
+      errors.push('Name must be a non-empty string.');
+    } else if (body.name.trim().length < 2 || body.name.trim().length > 100) {
+      errors.push('Name must be between 2 and 100 characters.');
+    }
+  }
+
+  if (body.email !== undefined) {
+    if (!isNonEmptyString(body.email) || !EMAIL_REGEX.test(body.email.trim())) {
+      errors.push('Email must be a valid email address.');
+    }
+  }
+
+  if (body.role !== undefined) {
+    if (!ALLOWED_ROLES.includes(String(body.role).toLowerCase())) {
+      errors.push('Role must be either "user" or "admin".');
+    }
+  }
+
+  if (body.password !== undefined) {
+    if (
+      typeof body.password !== 'string' ||
+      body.password.length < 6 ||
+      body.password.length > 128
+    ) {
+      errors.push('Password must be between 6 and 128 characters.');
+    }
+  }
+
+  if (errors.length > 0) {
+    return next(new AppError(400, 'Validation failed.', errors));
+  }
+
+  return next();
+}
+
 module.exports = {
   validateSignup,
   validateLogin,
   validateProfileUpdate,
+  validateAdminUserUpdate,
   validateObjectIdParam,
   validateAdminUsersQuery,
   validateAuditQuery

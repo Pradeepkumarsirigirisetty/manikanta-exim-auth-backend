@@ -5,6 +5,7 @@ const User = require('../models/userModel');
 const { recordActivity } = require('../models/activityModel');
 const { env } = require('../config/env');
 const { validateSignup, validateLogin } = require('../middleware/validateMiddleware');
+const { authenticateJWT } = require('../middleware/authMiddleware');
 const { AppError, asyncHandler } = require('../middleware/errorMiddleware');
 
 const router = express.Router();
@@ -87,6 +88,23 @@ router.post(
       message: 'Login successful.',
       token,
       user: user.toSafeObject()
+    });
+  })
+);
+
+/**
+ * POST /logout
+ * Records a user logout audit event in SQLite.
+ */
+router.post(
+  '/logout',
+  authenticateJWT,
+  asyncHandler(async (req, res) => {
+    await recordActivity(req.user.id, 'USER_LOGOUT');
+
+    res.status(200).json({
+      success: true,
+      message: 'Logged out successfully.'
     });
   })
 );
